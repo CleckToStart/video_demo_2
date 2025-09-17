@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多摄像头视频流监控系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            text-align: center;
+            font-size: 2.2em;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            text-align: center;
+            color: #7f8c8d;
+            font-size: 1.1em;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .control-group {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            color: #2c3e50;
+            min-width: 100px;
+        }
+
+        .control-group input, .control-group select {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e6ed;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .control-group input:focus, .control-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.3);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #51cf66 0%, #40c057 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(81, 207, 102, 0.3);
+        }
+
+        .video-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .camera-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease;
+        }
+
+        .camera-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .camera-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e0e6ed;
+        }
+
+        .camera-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .camera-status {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .video-streams {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .stream-container {
+            flex: 1;
+            text-align: center;
+        }
+
+        .stream-label {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .video-player {
+            width: 100%;
+            height: 200px;
+            background: #000;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 14px;
+            border: 2px solid #e0e6ed;
+        }
+
+        .camera-controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .sidebar {
+            width: 350px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sidebar-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .sidebar-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #e0e6ed;
+        }
+
+        .status-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-label {
+            font-weight: 500;
+            color: #495057;
+        }
+
+        .status-value {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .algorithm-results {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .result-item {
+            background: #fff;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #28a745;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .result-item:hover {
+            background: #f8f9fa;
+            transform: translateX(5px);
+        }
+
+        .result-item.normal {
+            border-left-color: #007bff;
+        }
+
+        .result-item.detection {
+            border-left-color: #28a745;
+            background: #f8fff9;
+        }
+
+        .result-item.warning {
+            border-left-color: #ffc107;
+            background: #fffef8;
+        }
+
+        .result-item.error {
+            border-left-color: #dc3545;
+            background: #fff8f8;
+        }
+
+        .result-camera {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .result-data {
+            font-size: 14px;
+            color: #6c757d;
+            line-height: 1.4;
+        }
+
+        .no-results {
+            text-align: center;
+            color: #6c757d;
+            font-style: italic;
+            padding: 20px;
+        }
+
+        .error-message {
+            text-align: center;
+            color: #dc3545;
+            font-weight: bold;
+            padding: 20px;
+            background: #fff8f8;
+            border-radius: 8px;
+            border: 1px solid #f5c6cb;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        @media (max-width: 1200px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                order: -1;
+            }
+            
+            .video-grid {
+                grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-content">
+            <!-- 页面标题 -->
+            <div class="header">
+                <h1>🎥 多摄像头视频流监控系统</h1>
+                <p>基于MediaMTX的实时视频流处理与算法分析平台</p>
+            </div>
+
+            <!-- 控制面板 -->
+            <div class="controls">
+                <div class="control-group">
+                    <label for="cameraId">摄像头ID:</label>
+                    <input type="text" id="cameraId" placeholder="输入摄像头ID (例如: camera_01)">
+                </div>
+                <div class="control-group">
+                    <label for="rtspUrl">RTSP地址:</label>
+                    <input type="text" id="rtspUrl" placeholder="rtsp://username:password@ip:port/stream">
+                </div>
+                <div class="control-group">
+                    <label for="enableAlgorithm">启用算法:</label>
+                    <select id="enableAlgorithm">
+                        <option value="true">是</option>
+                        <option value="false">否</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="addCamera()">添加摄像头</button>
+                    <button class="btn btn-success" onclick="refreshCameras()">刷新列表</button>
+                </div>
+            </div>
+
+            <!-- 消息提示 -->
+            <div id="messageArea"></div>
+
+            <!-- 视频网格 -->
+            <div class="video-grid" id="videoGrid">
+                <!-- 摄像头卡片将动态生成 -->
+            </div>
+        </div>
+
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <!-- 系统状态 -->
+            <div class="sidebar-section">
+                <div class="sidebar-title">
+                    📊 系统状态
+                </div>
+                <div id="systemStatus">
+                    <div class="status-item">
+                        <span class="status-label">CPU使用率:</span>
+                        <span class="status-value" id="cpuUsage">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">内存使用率:</span>
+                        <span class="status-value" id="memoryUsage">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">磁盘使用率:</span>
+                        <span class="status-value" id="diskUsage">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">摄像头总数:</span>
+                        <span class="status-value" id="cameraCount">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">活跃摄像头:</span>
+                        <span class="status-value" id="activeCameras">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">MediaMTX状态:</span>
+                        <span class="status-value" id="mediamtxStatus">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 算法处理结果 -->
+            <div class="sidebar-section">
+                <div class="sidebar-title">
+                    🤖 算法处理结果
+                </div>
+                <div class="algorithm-results" id="algorithmResults">
+                    <div class="result-item">
+                        <div class="result-camera">等待数据...</div>
+                        <div class="result-data">算法处理结果将在此显示</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let cameras = {};
+        let systemStatusInterval;
+        let algorithmResultsInterval;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            refreshCameras();
+            startSystemStatusUpdates();
+            startAlgorithmResultsUpdates();
+        });
+
+        // 显示消息
+        function showMessage(message, type = 'info') {
+            const messageArea = document.getElementById('messageArea');
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            
+            messageArea.appendChild(alertDiv);
+            
+            // 3秒后自动移除消息
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.parentNode.removeChild(alertDiv);
+                }
+            }, 3000);
+        }
+
+        // 添加摄像头
+        async function addCamera() {
+            const cameraId = document.getElementById('cameraId').value.trim();
+            const rtspUrl = document.getElementById('rtspUrl').value.trim();
+            const enableAlgorithm = document.getElementById('enableAlgorithm').value === 'true';
+
+            if (!cameraId || !rtspUrl) {
+                showMessage('请填写摄像头ID和RTSP地址', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/cameras', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        camera_id: cameraId,
+                        rtsp_url: rtspUrl,
+                        enable_algorithm: enableAlgorithm
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    document.getElementById('cameraId').value = '';
+                    document.getElementById('rtspUrl').value = '';
+                    refreshCameras();
+                } else {
+                    showMessage(result.error || '添加摄像头失败', 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误: ' + error.message, 'error');
+            }
+        }
+
+        // 刷新摄像头列表
+        async function refreshCameras() {
+            try {
+                const response = await fetch('/api/cameras');
+                const result = await response.json();
+                
+                if (result.success) {
+                    cameras = result.cameras;
+                    renderCameras();
+                } else {
+                    showMessage('获取摄像头列表失败', 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误: ' + error.message, 'error');
+            }
+        }
+
+        // 渲染摄像头卡片
+        function renderCameras() {
+            const videoGrid = document.getElementById('videoGrid');
+            videoGrid.innerHTML = '';
+
+            if (Object.keys(cameras).length === 0) {
+                videoGrid.innerHTML = `
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #6c757d;">
+                        <h3>暂无摄像头</h3>
+                        <p>请添加摄像头开始监控</p>
+                    </div>
+                `;
+                return;
+            }
+
+            Object.entries(cameras).forEach(([cameraId, camera]) => {
+                const cameraCard = document.createElement('div');
+                cameraCard.className = 'camera-card';
+                cameraCard.innerHTML = `
+                    <div class="camera-header">
+                        <div class="camera-title">📹 ${cameraId}</div>
+                        <div class="camera-status ${camera.status === 'active' ? 'status-active' : 'status-inactive'}">
+                            ${camera.status === 'active' ? '运行中' : '已停止'}
+                        </div>
+                    </div>
+                    
+                    <div class="video-streams">
+                        <div class="stream-container">
+                            <div class="stream-label">原始视频流</div>
+                            <div class="video-player" id="original_${cameraId}">
+                                ${camera.status === 'active' ? 
+                                    `<video width="100%" height="100%" controls autoplay muted>
+                                        <source src="${camera.original_hls}" type="application/x-mpegURL">
+                                        视频加载中...
+                                    </video>` : 
+                                    '视频流未启动'
+                                }
+                            </div>
+                        </div>
+                        
+                        <div class="stream-container">
+                            <div class="stream-label">算法处理后</div>
+                            <div class="video-player" id="processed_${cameraId}">
+                                ${camera.status === 'active' && camera.algorithm_enabled ? 
+                                    `<video width="100%" height="100%" controls autoplay muted>
+                                        <source src="${camera.processed_hls}" type="application/x-mpegURL">
+                                        算法处理中...
+                                    </video>` : 
+                                    camera.algorithm_enabled ? '算法处理未启动' : '算法处理已禁用'
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="camera-controls">
+                        <button class="btn btn-success" onclick="startCamera('${cameraId}')" 
+                                ${camera.status === 'active' ? 'disabled' : ''}>
+                            启动
+                        </button>
+                        <button class="btn btn-danger" onclick="stopCamera('${cameraId}')" 
+                                ${camera.status === 'inactive' ? 'disabled' : ''}>
+                            停止
+                        </button>
+                        <button class="btn btn-danger" onclick="removeCamera('${cameraId}')">
+                            删除
+                        </button>
+                    </div>
+                `;
+                
+                videoGrid.appendChild(cameraCard);
+            });
+        }
+
+        // 启动摄像头
+        async function startCamera(cameraId) {
+            try {
+                const response = await fetch(`/api/cameras/${cameraId}/start`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    refreshCameras();
+                } else {
+                    showMessage(result.error || '启动摄像头失败', 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误: ' + error.message, 'error');
+            }
+        }
+
+        // 停止摄像头
+        async function stopCamera(cameraId) {
+            try {
+                const response = await fetch(`/api/cameras/${cameraId}/stop`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    refreshCameras();
+                } else {
+                    showMessage(result.error || '停止摄像头失败', 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误: ' + error.message, 'error');
+            }
+        }
+
+        // 删除摄像头
+        async function removeCamera(cameraId) {
+            if (!confirm(`确定要删除摄像头 ${cameraId} 吗？`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/cameras/${cameraId}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    refreshCameras();
+                } else {
+                    showMessage(result.error || '删除摄像头失败', 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误: ' + error.message, 'error');
+            }
+        }
+
+        // 开始系统状态更新
+        function startSystemStatusUpdates() {
+            updateSystemStatus();
+            systemStatusInterval = setInterval(updateSystemStatus, 5000); // 每5秒更新一次
+        }
+
+        // 更新系统状态
+        async function updateSystemStatus() {
+            try {
+                const response = await fetch('/api/system/status');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const status = result.system;
+                    
+                    // 更新摄像头数量
+                    const cameraCountElement = document.getElementById('cameraCount');
+                    const currentCount = status.camera_count || 0;
+                    cameraCountElement.textContent = currentCount;
+                    
+                    // 根据摄像头数量改变颜色
+                    if (currentCount === 0) {
+                        cameraCountElement.style.color = '#dc3545';
+                    } else if (currentCount <= 2) {
+                        cameraCountElement.style.color = '#28a745';
+                    } else {
+                        cameraCountElement.style.color = '#ffc107';
+                    }
+                    
+                    // 更新CPU使用率
+                    const cpuElement = document.getElementById('cpuUsage');
+                    const cpuUsage = parseFloat(status.cpu_usage) || 0;
+                    cpuElement.textContent = cpuUsage.toFixed(1) + '%';
+                    
+                    if (cpuUsage < 50) {
+                        cpuElement.style.color = '#28a745';
+                    } else if (cpuUsage < 80) {
+                        cpuElement.style.color = '#ffc107';
+                    } else {
+                        cpuElement.style.color = '#dc3545';
+                    }
+                    
+                    // 更新内存使用率
+                    const memoryElement = document.getElementById('memoryUsage');
+                    const memoryUsage = parseFloat(status.memory_usage) || 0;
+                    memoryElement.textContent = memoryUsage.toFixed(1) + '%';
+                    
+                    if (memoryUsage < 60) {
+                        memoryElement.style.color = '#28a745';
+                    } else if (memoryUsage < 85) {
+                        memoryElement.style.color = '#ffc107';
+                    } else {
+                        memoryElement.style.color = '#dc3545';
+                    }
+                    
+                    // 更新磁盘使用率
+                    const diskElement = document.getElementById('diskUsage');
+                    const diskUsage = parseFloat(status.disk_usage) || 0;
+                    diskElement.textContent = diskUsage.toFixed(1) + '%';
+                    
+                    if (diskUsage < 70) {
+                        diskElement.style.color = '#28a745';
+                    } else if (diskUsage < 90) {
+                        diskElement.style.color = '#ffc107';
+                    } else {
+                        diskElement.style.color = '#dc3545';
+                    }
+                    
+                    // 更新活跃摄像头数量
+                    document.getElementById('activeCameras').textContent = status.active_cameras;
+                    
+                    // 更新MediaMTX状态
+                    const mediamtxStatus = document.getElementById('mediamtxStatus');
+                    if (status.mediamtx_status === '运行中') {
+                        mediamtxStatus.textContent = '运行中';
+                        mediamtxStatus.style.color = '#28a745';
+                    } else {
+                        mediamtxStatus.textContent = '已停止';
+                        mediamtxStatus.style.color = '#dc3545';
+                    }
+                }
+            } catch (error) {
+                console.error('更新系统状态失败:', error);
+                // 显示错误状态
+                document.getElementById('cameraCount').textContent = 'N/A';
+                document.getElementById('cpuUsage').textContent = 'N/A';
+                document.getElementById('memoryUsage').textContent = 'N/A';
+                document.getElementById('diskUsage').textContent = 'N/A';
+                document.getElementById('activeCameras').textContent = 'N/A';
+                document.getElementById('mediamtxStatus').textContent = '未知';
+            }
+        }
+
+        // 开始算法结果更新
+        function startAlgorithmResultsUpdates() {
+            updateAlgorithmResults();
+            algorithmResultsInterval = setInterval(updateAlgorithmResults, 3000); // 每3秒更新一次
+        }
+
+        // 更新算法处理结果
+        async function updateAlgorithmResults() {
+            const resultsContainer = document.getElementById('algorithmResults');
+            
+            try {
+                const activeCameras = Object.keys(cameras).filter(id => cameras[id].status === 'active');
+                
+                if (activeCameras.length === 0) {
+                    resultsContainer.innerHTML = `
+                        <div class="result-item">
+                            <div class="result-camera">暂无活跃摄像头</div>
+                            <div class="result-data">请启动摄像头开始算法处理</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let resultsHtml = '';
+                let allResults = [];
+                
+                for (const cameraId of activeCameras.slice(0, 5)) { // 最多显示5个摄像头的结果
+                    try {
+                        const response = await fetch(`/api/algorithm/${cameraId}/result`);
+                        const result = await response.json();
+                        
+                        if (result.success) {
+                            const data = result.result;
+                            allResults.push({
+                                cameraId: cameraId,
+                                data: data,
+                                timestamp: new Date(data.timestamp)
+                            });
+                        }
+                    } catch (error) {
+                        console.error(`获取摄像头 ${cameraId} 算法结果失败:`, error);
+                    }
+                }
+                
+                // 按时间倒序排列结果（最新的在前）
+                allResults.sort((a, b) => b.timestamp - a.timestamp);
+                
+                // 只显示最近的10条结果
+                const recentResults = allResults.slice(0, 10);
+                
+                recentResults.forEach((result, index) => {
+                    const data = result.data;
+                    const timeStr = result.timestamp.toLocaleTimeString('zh-CN', {
+                        hour12: false,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                    
+                    // 根据检测结果设置不同的样式
+                    let resultClass = 'normal';
+                    if (data.detected_objects && data.detected_objects !== '无') {
+                        resultClass = 'detection';
+                    }
+                    
+                    resultsHtml += `
+                        <div class="result-item ${resultClass}" style="opacity: 0; transform: translateY(-10px); transition: all 0.3s ease ${index * 50}ms;">
+                            <div class="result-camera">📹 ${result.cameraId}</div>
+                            <div class="result-data">
+                                检测目标: ${data.detected_objects || '无'}<br>
+                                置信度: ${data.confidence || 'N/A'}<br>
+                                处理时间: ${data.processing_time || 'N/A'}<br>
+                                时间: ${timeStr}
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                if (resultsHtml) {
+                    resultsContainer.innerHTML = resultsHtml;
+                    
+                    // 添加淡入动画
+                    setTimeout(() => {
+                        const items = resultsContainer.querySelectorAll('.result-item');
+                        items.forEach(item => {
+                            item.style.opacity = '1';
+                            item.style.transform = 'translateY(0)';
+                        });
+                    }, 100);
+                } else {
+                    resultsContainer.innerHTML = `
+                        <div class="result-item">
+                            <div class="result-camera">暂无算法结果</div>
+                            <div class="result-data">算法处理结果将在此显示</div>
+                        </div>
+                    `;
+                }
+                
+            } catch (error) {
+                console.error('更新算法结果失败:', error);
+                resultsContainer.innerHTML = `
+                    <div class="result-item">
+                        <div class="result-camera">获取结果失败</div>
+                        <div class="result-data">请检查网络连接</div>
+                    </div>
+                `;
+            }
+        }
+
+        // 页面卸载时清理定时器
+        window.addEventListener('beforeunload', function() {
+            if (systemStatusInterval) {
+                clearInterval(systemStatusInterval);
+            }
+            if (algorithmResultsInterval) {
+                clearInterval(algorithmResultsInterval);
+            }
+        });
+    </script>
+</body>
+</html>
